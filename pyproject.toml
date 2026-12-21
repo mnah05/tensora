@@ -1,0 +1,21 @@
+[project]
+name = "tensora"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "mnah05", email = "workwithnauman@gmail.com" }
+]
+requires-python = ">=3.15"
+dependencies = [
+    "gguf>=0.19.0",
+    "numpy>=2.5.5",
+    "tokenizers>=1.0.0",
+]
+
+[project.scripts]
+tensora = "tensora.main:main"
+
+[build-system]
+requires = ["uv_build>=0.12.13,<0.13.0"]
+build-backend = "uv_build"
