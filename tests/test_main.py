@@ -22,8 +22,13 @@ class MainTests(unittest.TestCase):
             text=True,
             check=True,
         )
+        self.assertIn("Tokens: [785, 6722, 315, 9625, 374]\n", result.stdout)
+        self.assertIn("Token count: 5\n", result.stdout)
+        self.assertIn("Decoded: The capital of France is\n", result.stdout)
+        self.assertIn("Vocabulary size: 151669\n", result.stdout)
+        report, lookup = result.stdout.split("\nEmbedding lookup:\n", 1)
         self.assertEqual(
-            result.stdout.split("Model weights:\n", 1)[1].splitlines(),
+            report.split("Model weights:\n", 1)[1].splitlines(),
             [
                 "Embedding: (151936, 1024)",
                 "Total layers: 28",
@@ -37,6 +42,14 @@ class MainTests(unittest.TestCase):
                 "",
                 "Weight tying: True",
             ],
+        )
+        self.assertTrue(
+            lookup.startswith(
+                "Tokens: [785, 6722, 315, 9625, 374]\n"
+                "Hidden shape: (5, 1024)\n"
+                "Data type: float32\n"
+                "First 5 values: ["
+            )
         )
 
     def test_first_layer_dimensions(self):

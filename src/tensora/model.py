@@ -137,9 +137,8 @@ class ModelWeights:
     # Note 38: The language modeling head produces one score (logit) per vocabulary entry.
     lm_head: np.ndarray
 
-
     @classmethod
-    def from_gguf(cls,gguf: GgufFile):
+    def from_gguf(cls, gguf: GgufFile):
         # Note 39: Read the configuration first so the loader knows how many blocks to expect.
         config = ModelConfig.from_gguf(gguf)
 
@@ -147,10 +146,7 @@ class ModelWeights:
         token_embd = gguf.load_weights("token_embd.weight")
 
         # Note 41: Loading every layer now keeps the decoded arrays in memory for later inference.
-        layers = [
-            LayerWeights.from_gguf(gguf, i)
-            for i in range(config.num_layers)
-        ]
+        layers = [LayerWeights.from_gguf(gguf, i) for i in range(config.num_layers)]
 
         output_norm = gguf.load_weights("output_norm.weight")
 
