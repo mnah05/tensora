@@ -2,6 +2,11 @@
 
 Tensora is a small, readable inference engine that runs the Qwen3-0.6B language model from a GGUF file using NumPy. It runs on the CPU and uses a per-layer key-value (KV) cache for greedy text generation.
 
+## Videos
+
+- [I Visualised Attention in Transformers](https://youtu.be/RNF0FvRjGZk)
+- [The KV Cache: Memory Usage in Transformers](https://youtu.be/80bIUggRJf4)
+
 ## Requirements
 
 - Python 3.15+ (see `.python-version`)
