@@ -16,26 +16,29 @@ def generate(
     max_tokens: int,
     stop_token_ids: set[int],
 ) -> str:
-    tokens = tokenizer.encode(prompt)
-    generated = []
-    cache = engine.new_cache(len(tokens) + max(0, max_tokens - 1))
+    if max_tokens <= 0:
+        return ""
 
-    for _ in range(max_tokens):
-        logits = engine.forward(tokens, cache)
+    # 1. Prepare the prompt. The final prediction never goes back into the model.
+    prompt_tokens = tokenizer.encode(prompt)
+    cache = engine.new_cache(len(prompt_tokens) + max_tokens - 1)
 
-        # Select the next token
+    # 2. Prefill once. The prompt gives us enough information to predict token 1.
+    logits = engine.prefill(prompt_tokens, cache)
+    first_token = sampler.sample(logits)
+    if first_token in stop_token_ids:
+        return ""
+    generated = [first_token]
+
+    # 3. Decode tokens 2 onward. Only the latest token is missing from the cache.
+    while len(generated) < max_tokens:
+        logits = engine.decode_step(generated[-1], cache)
         next_token = sampler.sample(logits)
-
-        # Stop if the model generates an EOS token
         if next_token in stop_token_ids:
             break
-
-        # The cache already contains the preceding tokens.
-        tokens = [next_token]
-
-        # Track newly generated tokens separately
         generated.append(next_token)
 
+    # 4. Convert the generated token IDs into text.
     return tokenizer.decode(generated)
 
 

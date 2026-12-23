@@ -41,9 +41,12 @@ class MainTests(unittest.TestCase):
 
         engine = Engine(model, backend)
         cache = engine.new_cache(len(tokens))
-        engine.forward(tokens[:2], cache)
+        engine.prefill(tokens[:2], cache)
         for start, end in [(2, 4), (4, 5)]:
-            cached = engine.forward(tokens[start:end], cache)
+            if end - start == 1:
+                cached = engine.decode_step(tokens[start], cache)
+            else:
+                cached = engine.forward(tokens[start:end], cache)
             full = engine.forward(tokens[:end])
             np.testing.assert_allclose(cached, full, atol=1e-3, rtol=1e-4)
             np.testing.assert_array_equal(cache.lengths, end)
@@ -51,6 +54,16 @@ class MainTests(unittest.TestCase):
         sampler = Sampler(tokenizer.vocab_size())
         first = sampler.sample(full)
         second = sampler.sample(engine.forward(tokens + [first]))
+        self.assertEqual(generate(engine, tokenizer, sampler, prompt, 0, set()), "")
+        self.assertEqual(generate(engine, tokenizer, sampler, prompt, 2, {first}), "")
+        self.assertEqual(
+            generate(engine, tokenizer, sampler, prompt, 1, set()),
+            tokenizer.decode([first]),
+        )
+        self.assertEqual(
+            generate(engine, tokenizer, sampler, prompt, 3, {second}),
+            tokenizer.decode([first]),
+        )
         self.assertEqual(
             generate(engine, tokenizer, sampler, prompt, 2, set()),
             tokenizer.decode([first, second]),

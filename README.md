@@ -50,6 +50,19 @@ Tensora loads the tokenizer and dequantizes the Q8_0 weights from the GGUF file.
 
 Generation stops at the token limit or an end-of-text or end-of-turn token. The CLI prints only the continuation, excluding the stop token.
 
+### Follow the code
+
+Start in [`generate()`](src/tensora/main.py). The first sample happens before the loop. With a limit of one token, the loop never runs.
+
+| Step | Input | Result |
+| --- | --- | --- |
+| `engine.prefill(prompt_tokens, cache)` | Entire prompt and an empty cache | Prompt stored in the cache, scores for token 1 |
+| `sampler.sample(logits)` | Scores for the next token | One token ID |
+| `engine.decode_step(last_token, cache)` | Latest sampled ID and the existing cache | One more cached token, scores for the following token |
+| `tokenizer.decode(generated)` | All generated IDs | Readable text |
+
+Both model steps use [`Engine.forward()`](src/tensora/engine.py). To see the cache grow, inspect `cache.lengths[0]` after each call. It counts the tokens stored in the first layer.
+
 ### KV cache
 
 For the five-token prompt above, generating three tokens takes three forward passes.

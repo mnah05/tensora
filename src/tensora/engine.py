@@ -19,6 +19,18 @@ class Engine:
         cfg = self.config
         return KVCache(cfg.num_layers, capacity, cfg.num_kv_heads, cfg.head_dim)
 
+    def prefill(self, prompt_tokens: list[int], cache: KVCache) -> np.ndarray:
+        """Cache the whole prompt and return logits for the first new token."""
+        if cache.lengths.any():
+            raise ValueError("Prefill requires an empty KV cache")
+        return self.forward(prompt_tokens, cache)
+
+    def decode_step(self, last_token: int, cache: KVCache) -> np.ndarray:
+        """Cache one generated token and return logits for the next one."""
+        if not cache.lengths.any():
+            raise ValueError("Run prefill before decoding")
+        return self.forward([last_token], cache)
+
     def forward_layer(
         self,
         hidden: np.ndarray,
