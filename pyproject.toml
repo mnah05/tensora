@@ -1,7 +1,7 @@
 [project]
 name = "tensora"
 version = "0.1.0"
-description = "Add your description here"
+description = "A small NumPy inference engine for running Qwen3 GGUF models"
 readme = "README.md"
 authors = [
     { name = "mnah05", email = "workwithnauman@gmail.com" },
@@ -19,3 +19,6 @@ tensora = "tensora.main:main"
 [build-system]
 requires = ["uv_build>=0.12.13,<0.13.0"]
 build-backend = "uv_build"
+
+[tool.pyrefly]
+python-interpreter-path = ".venv/bin/python"

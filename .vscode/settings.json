@@ -1,0 +1,4 @@
+{
+    "python.analysis.languageServerMode": "default",
+    "python-envs.defaultEnvManager": "ms-python.python:system"
+}
