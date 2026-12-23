@@ -16,40 +16,43 @@ class MainTests(unittest.TestCase):
         self.assertEqual(result.stdout, "")
 
     def test_bundled_model_dimensions(self):
-        result = subprocess.run(
-            [sys.executable, "-m", "tensora.main"],
-            capture_output=True,
-            text=True,
-            check=True,
+        import numpy as np
+        from tensora.main import (
+            Engine, GgufFile, ModelWeights, NumpyBackend, Sampler, Tokenizer, generate,
         )
-        self.assertIn("Tokens: [785, 6722, 315, 9625, 374]\n", result.stdout)
-        self.assertIn("Token count: 5\n", result.stdout)
-        self.assertIn("Decoded: The capital of France is\n", result.stdout)
-        self.assertIn("Vocabulary size: 151669\n", result.stdout)
-        report, lookup = result.stdout.split("\nEmbedding lookup:\n", 1)
+
+        models = Path(__file__).resolve().parents[1] / "models"
+        tokenizer = Tokenizer(str(models / "tokenizer.json"))
+        prompt = "The capital of France is"
+        tokens = tokenizer.encode(prompt)
+        self.assertEqual(tokens, [785, 6722, 315, 9625, 374])
+        self.assertEqual(tokenizer.decode(tokens), prompt)
+        self.assertEqual(tokenizer.vocab_size(), 151669)
+        model = ModelWeights.from_gguf(GgufFile(str(models / "Qwen3-0.6B-Q8_0.gguf")))
+        self.assertEqual(model.token_embed.shape, (151936, 1024))
+        self.assertEqual(len(model.layers), 28)
+        self.assertEqual(model.output_norm.shape, (1024,))
+        self.assertIs(model.lm_head, model.token_embed)
+        backend = NumpyBackend()
+        hidden = backend.embed_lookup(model.token_embed, tokens)
+        self.assertEqual(hidden.shape, (5, 1024))
+        self.assertEqual(hidden.dtype, np.float32)
+
+        engine = Engine(model, backend)
+        cache = engine.new_cache(len(tokens))
+        engine.forward(tokens[:2], cache)
+        for start, end in [(2, 4), (4, 5)]:
+            cached = engine.forward(tokens[start:end], cache)
+            full = engine.forward(tokens[:end])
+            np.testing.assert_allclose(cached, full, atol=1e-3, rtol=1e-4)
+            np.testing.assert_array_equal(cache.lengths, end)
+
+        sampler = Sampler(tokenizer.vocab_size())
+        first = sampler.sample(full)
+        second = sampler.sample(engine.forward(tokens + [first]))
         self.assertEqual(
-            report.split("Model weights:\n", 1)[1].splitlines(),
-            [
-                "Embedding: (151936, 1024)",
-                "Total layers: 28",
-                "Output norm: (1024,)",
-                "LM head: (151936, 1024)",
-                "",
-                "First layer:",
-                "Wq: (2048, 1024)",
-                "Wk: (1024, 1024)",
-                "Wv: (1024, 1024)",
-                "",
-                "Weight tying: True",
-            ],
-        )
-        self.assertTrue(
-            lookup.startswith(
-                "Tokens: [785, 6722, 315, 9625, 374]\n"
-                "Hidden shape: (5, 1024)\n"
-                "Data type: float32\n"
-                "First 5 values: ["
-            )
+            generate(engine, tokenizer, sampler, prompt, 2, set()),
+            tokenizer.decode([first, second]),
         )
 
     def test_first_layer_dimensions(self):

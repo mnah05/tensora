@@ -1,3 +1,5 @@
+from math import sqrt
+
 import numpy as np
 
 
@@ -8,7 +10,7 @@ class NumpyBackend:
 
     def rms_norm(self, x: np.ndarray, weight: np.ndarray, eps: float) -> np.ndarray:
 
-        # calc mean sqaure
+        # calc mean square
         mean_square = np.mean(
             x**2,
             axis=-1,
@@ -88,29 +90,18 @@ class NumpyBackend:
             axis=-1,
         )
 
-    def softmax(self,x : np.ndarray) -> np.ndarray:
-
-        # subtract the max to prevent numerical flow
-        shifted = x - np.max(
-                x,
-                axis=-1,
-                keepdims=True,
-                )
-            # Apply the exponential function
+    def softmax(self, x: np.ndarray) -> np.ndarray:
+        # Subtract the maximum to prevent exponential overflow.
+        shifted = x - np.max(x, axis=-1, keepdims=True)
         exp = np.exp(shifted)
+        return exp / np.sum(exp, axis=-1, keepdims=True)
 
-        # Divide by the sum to normalize the scores
-        return exp / np.sum(
-            exp,
-            axis=-1,
-            keepdims=True,
-        )
     def attention(
-    self,
-    q: np.ndarray,
-    k: np.ndarray,
-    v: np.ndarray,
-) -> np.ndarray:
+        self,
+        q: np.ndarray,
+        k: np.ndarray,
+        v: np.ndarray,
+    ) -> np.ndarray:
 
         seq_len, num_q_heads, head_dim = q.shape
         num_kv_heads = k.shape[1]
@@ -131,16 +122,16 @@ class NumpyBackend:
         scores = q @ k.transpose(0, 2, 1)
 
         # 4. Scale the attention scores
-        scores = scores / np.sqrt(head_dim)
+        scores = scores / sqrt(head_dim)
 
-        # 5. Create causal mask
-        mask = np.triu(
-            np.ones((seq_len, seq_len), dtype=bool),
-            k=1,
-        )
-
-        # Prevent attention to future tokens
-        scores = np.where(mask, -np.inf, scores)
+        # Queries occupy the final positions after the cached prefix.
+        if seq_len > 1:
+            kv_len = scores.shape[-1]
+            mask = np.triu(
+                np.ones((seq_len, kv_len), dtype=bool),
+                k=kv_len - seq_len + 1,
+            )
+            scores = np.where(mask, -np.inf, scores)
 
         # 6. Normalize attention scores
         weights = self.softmax(scores)
@@ -155,11 +146,13 @@ class NumpyBackend:
         return x.reshape(x.shape[0], -1)
 
     def silu(self, x: np.ndarray) -> np.ndarray:
-        return x / (1 + np.exp(-x))
+        # Keep the exponent nonpositive on both sides of zero.
+        exp = np.exp(-np.abs(x))
+        return x * np.where(x < 0, exp, 1) / (1 + exp)
 
     def swiglu(
-    self,
-    gate: np.ndarray,
-    up: np.ndarray,
-) -> np.ndarray:
+        self,
+        gate: np.ndarray,
+        up: np.ndarray,
+    ) -> np.ndarray:
         return self.silu(gate) * up
