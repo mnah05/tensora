@@ -61,8 +61,8 @@ def main() -> None:
 
     models_path = Path(__file__).resolve().parents[2] / "models"
     tokenizer = Tokenizer(str(models_path / "tokenizer.json"))
-    gguf = GgufFile(str(models_path / "Qwen3-0.6B-Q8_0.gguf"))
-    model = ModelWeights.from_gguf(gguf)
+    with GgufFile(str(models_path / "Qwen3-0.6B-Q8_0.gguf")) as gguf:
+        model = ModelWeights.from_gguf(gguf)
 
     backend = NumpyBackend()
     engine = Engine(model, backend)

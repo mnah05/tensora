@@ -28,7 +28,8 @@ class MainTests(unittest.TestCase):
         self.assertEqual(tokens, [785, 6722, 315, 9625, 374])
         self.assertEqual(tokenizer.decode(tokens), prompt)
         self.assertEqual(tokenizer.vocab_size(), 151669)
-        model = ModelWeights.from_gguf(GgufFile(str(models / "Qwen3-0.6B-Q8_0.gguf")))
+        with GgufFile(str(models / "Qwen3-0.6B-Q8_0.gguf")) as gguf:
+            model = ModelWeights.from_gguf(gguf)
         self.assertEqual(model.token_embed.shape, (151936, 1024))
         self.assertEqual(len(model.layers), 28)
         self.assertEqual(model.output_norm.shape, (1024,))
@@ -55,12 +56,33 @@ class MainTests(unittest.TestCase):
             tokenizer.decode([first, second]),
         )
 
+    def test_mapping_released_after_load_and_interrupt(self):
+        import weakref
+        from tensora.gguf_file import GgufFile
+
+        path = Path(__file__).resolve().parents[1] / "models" / "Qwen3-0.6B-Q8_0.gguf"
+        with GgufFile(str(path)) as gguf:
+            mapping = weakref.ref(gguf.reader.data._mmap)
+            norm = gguf.load_weights("output_norm.weight")
+            expected = float(norm[0])
+        self.assertIsNone(mapping())
+        self.assertEqual(float(norm[0]), expected)
+        gguf.close()
+        with self.assertRaisesRegex(ValueError, "closed"):
+            gguf.load_weights("output_norm.weight")
+
+        with self.assertRaises(KeyboardInterrupt):
+            with GgufFile(str(path)) as gguf:
+                mapping = weakref.ref(gguf.reader.data._mmap)
+                raise KeyboardInterrupt
+        self.assertIsNone(mapping())
+
     def test_first_layer_dimensions(self):
         from tensora.gguf_file import GgufFile
         from tensora.model import LayerWeights, ModelConfig
 
         path = Path(__file__).resolve().parents[1] / "models" / "Qwen3-0.6B-Q8_0.gguf"
-        gguf = GgufFile(str(path))
+        gguf = self.enterContext(GgufFile(str(path)))
         config = ModelConfig.from_gguf(gguf)
         self.assertEqual((config.q_dim, config.kv_dim), (2048, 1024))
         layer = LayerWeights.from_gguf(gguf, 0)

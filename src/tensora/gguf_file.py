@@ -7,9 +7,28 @@ from gguf.quants import dequantize
 class GgufFile:
     def __init__(self, path: str):
         # Note 2: The reader maps the file into memory so we can inspect shapes before decoding weights.
-        self.reader = GGUFReader(path)
+        self._reader: GGUFReader | None = GGUFReader(path)
         # Note 3: Index tensors once by name so each layer can look up its weights directly.
         self.tensors = {tensor.name: tensor for tensor in self.reader.tensors}
+
+    @property
+    def reader(self) -> GGUFReader:
+        if self._reader is None:
+            raise ValueError("GGUF file is closed")
+        return self._reader
+
+    def __enter__(self) -> "GgufFile":
+        if self._reader is None:
+            raise ValueError("GGUF file is closed")
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback) -> None:
+        self.close()
+
+    def close(self) -> None:
+        # Drop all owned views. NumPy releases the mapping with its last view.
+        self.tensors.clear()
+        self._reader = None
 
     # Note 4: Read text metadata such as the architecture name "qwen3".
     def get_string(self, key: str) -> str:
@@ -28,6 +47,8 @@ class GgufFile:
 
     # Note 7: Use this for optional weights. A missing output.weight can mean the model shares weights.
     def find_tensor(self, name: str) -> ReaderTensor | None:
+        if self._reader is None:
+            raise ValueError("GGUF file is closed")
         return self.tensors.get(name)
 
     # Note 8: Use this when the model cannot load without the tensor. Name it in the error.
@@ -41,4 +62,8 @@ class GgufFile:
     def load_weights(self, name: str) -> np.ndarray:
         tensor = self.require_tensor(name)
         # Note 10: The tensor type tells dequantize how to decode the bytes. Q8_0 uses a scale per block.
-        return dequantize(tensor.data, tensor.tensor_type)
+        weights = dequantize(tensor.data, tensor.tensor_type)
+        # Unquantized tensors can still point into the mapped file.
+        if np.shares_memory(weights, self.reader.data):
+            return np.array(weights, copy=True)
+        return weights
