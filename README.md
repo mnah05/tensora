@@ -6,6 +6,7 @@ Tensora is a small, readable inference engine that runs the Qwen3-0.6B language 
 
 - [I Visualised Attention in Transformers](https://youtu.be/RNF0FvRjGZk)
 - [The KV Cache: Memory Usage in Transformers](https://youtu.be/80bIUggRJf4)
+- [The math behind Attention: Keys, Queries, and Values matrices](https://youtu.be/UPtG_38Oq8o)
 
 ## Requirements
 
